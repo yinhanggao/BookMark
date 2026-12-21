@@ -73,7 +73,8 @@ input {
   gap: 10px;
 }
 
-.back-button {
+.back-button,
+.home-button {
   display: inline-flex;
   min-height: 34px;
   align-items: center;
@@ -90,21 +91,45 @@ input {
   transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), border-color 220ms ease, background-color 220ms ease, box-shadow 240ms ease;
 }
 
-.back-button:hover {
+.home-button {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.home-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.back-button:hover,
+.home-button:hover {
   transform: translateY(-1px);
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.9);
   color: #5148c7;
 }
 
-.back-button[hidden] {
+.back-button[hidden],
+.home-button[hidden] {
   display: none;
 }
 
 .breadcrumb {
+  min-width: 0;
+  overflow: hidden;
   margin: 0;
   color: var(--text-muted);
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 h2 {
@@ -238,6 +263,36 @@ h2 {
   gap: 5px;
 }
 
+.bookmark-grid.folder-enter-forward {
+  animation: folder-enter-forward 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.bookmark-grid.folder-enter-back {
+  animation: folder-enter-back 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes folder-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes folder-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .bookmark-card {
   display: flex;
   flex: 0 1 auto;
@@ -365,6 +420,20 @@ button.bookmark-card {
 .card-icon .icon-fallback {
   position: relative;
   z-index: 1;
+  grid-area: 1 / 1;
+  transition: opacity 140ms ease;
+}
+
+.card-icon .favicon {
+  opacity: 0;
+}
+
+.card-icon.has-favicon .favicon {
+  opacity: 1;
+}
+
+.card-icon.has-favicon .icon-fallback {
+  opacity: 0;
 }
 
 .icon-fallback {
@@ -553,8 +622,9 @@ button.bookmark-card {
   }
 
   .section-heading-main {
-    align-items: flex-start;
-    flex-direction: column;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
     gap: 8px;
   }
 }
@@ -570,5 +640,10 @@ button.bookmark-card {
   .card-title.is-marquee .card-title-text {
     animation: none;
     transform: none;
+  }
+
+  .bookmark-grid.folder-enter-forward,
+  .bookmark-grid.folder-enter-back {
+    animation: none;
   }
 }

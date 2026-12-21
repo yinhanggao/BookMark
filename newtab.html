@@ -15,8 +15,13 @@
         <section class="content-section" aria-label="書籤內容">
           <div class="section-heading">
             <div class="section-heading-main">
-              <p id="breadcrumb" class="breadcrumb" hidden></p>
+              <button id="home-button" class="home-button" type="button" aria-label="回到書籤頁" title="回到書籤頁">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"></path>
+                </svg>
+              </button>
               <button id="back-button" class="back-button" type="button" aria-label="返回資料夾" title="返回資料夾" hidden>←</button>
+              <p id="breadcrumb" class="breadcrumb" hidden></p>
             </div>
             <div class="heading-actions">
               <button id="view-settings-button" class="view-settings-button" type="button" aria-label="檢視設定" aria-expanded="false" aria-controls="view-settings" disabled>

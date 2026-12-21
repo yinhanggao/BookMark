@@ -3,6 +3,7 @@
 const breadcrumb = document.querySelector("#breadcrumb");
 const bookmarkGrid = document.querySelector("#bookmark-grid");
 const statusMessage = document.querySelector("#status-message");
+const homeButton = document.querySelector("#home-button");
 const backButton = document.querySelector("#back-button");
 const viewSettingsButton = document.querySelector("#view-settings-button");
 const viewSettingsPanel = document.querySelector("#view-settings");
@@ -11,7 +12,7 @@ const cardSizeInput = document.querySelector("#card-size");
 let rootFolders = [];
 let rootItems = [];
 let selectedFolder = null;
-let folderPaths = new Map();
+let bookmarkHomeFolder = null;
 let folderParents = new Map();
 const DEFAULT_VIEW_SETTINGS = {
   sortBy: "original",
@@ -28,6 +29,7 @@ let faviconAccentWarningShown = false;
 let faviconCache = {};
 let faviconCacheSaveTimer = 0;
 let folderOpenFeedbackTimer = 0;
+let folderTransitionHandler = null;
 
 const SORT_OPTIONS = ["original", "title-asc", "date-desc"];
 const DISPLAY_MODES = ["list", "cards"];
@@ -53,14 +55,12 @@ function getFolderEmoji(title) {
   return EMOJI_ONLY_PATTERN.test(trimmedTitle) ? trimmedTitle : null;
 }
 
-function collectFolders(folder, path, paths, parents, parentFolder = null) {
-  const folderPath = [...path, getNodeTitle(folder)];
-  paths.set(folder.id, folderPath);
+function collectFolders(folder, parents, parentFolder = null) {
   parents.set(folder.id, parentFolder);
 
   for (const child of folder.children || []) {
     if (!child.url) {
-      collectFolders(child, folderPath, paths, parents, folder);
+      collectFolders(child, parents, folder);
     }
   }
 }
@@ -342,7 +342,7 @@ function createFolderCard(folder) {
       return;
     }
     selectedFolder = folder;
-    render();
+    render("forward");
   });
   card.addEventListener("auxclick", (event) => {
     if (event.button !== 1) {
@@ -481,7 +481,7 @@ function createBookmarkCard(bookmark) {
         ? cachedFavicon.sourceUrl
         : faviconSources[sourceIndex];
     favicon.addEventListener("load", () => {
-      fallbackIcon.hidden = true;
+      icon.classList.add("has-favicon");
       const imageData = usingCachedData
         ? cachedFavicon
         : getFaviconImageData(favicon);
@@ -506,6 +506,7 @@ function createBookmarkCard(bookmark) {
         return;
       }
       favicon.hidden = true;
+      icon.classList.remove("has-favicon");
       removeCachedFavicon(bookmark.url);
     });
     icon.append(favicon);
@@ -544,34 +545,48 @@ function showFolderOpenFeedback(message) {
   }, 3500);
 }
 
-function renderContents() {
+function animateFolderTransition(direction) {
+  if (!direction) {
+    return;
+  }
+
+  bookmarkGrid.classList.remove("folder-enter-forward", "folder-enter-back");
+  if (folderTransitionHandler) {
+    bookmarkGrid.removeEventListener("animationend", folderTransitionHandler);
+  }
+  void bookmarkGrid.offsetWidth;
+
+  const className = direction === "back" ? "folder-enter-back" : "folder-enter-forward";
+  folderTransitionHandler = () => {
+    bookmarkGrid.classList.remove(className);
+    folderTransitionHandler = null;
+  };
+  bookmarkGrid.addEventListener("animationend", folderTransitionHandler, { once: true });
+  bookmarkGrid.classList.add(className);
+}
+
+function renderContents(direction = null) {
   bookmarkGrid.replaceChildren();
   bookmarkGrid.hidden = false;
   window.clearTimeout(folderOpenFeedbackTimer);
   statusMessage.classList.remove("folder-open-feedback");
   statusMessage.hidden = true;
 
-  const title = selectedFolder ? getNodeTitle(selectedFolder) : "所有資料夾";
-  const parentPath = selectedFolder
-    ? (folderPaths.get(selectedFolder.id) || [title]).slice(0, -1)
-    : [];
-  if (selectedFolder && parentPath.length) {
-    let topLevelFolder = selectedFolder;
-    while (folderParents.get(topLevelFolder.id)) {
-      topLevelFolder = folderParents.get(topLevelFolder.id);
-    }
-    if (parentPath[0] === getNodeTitle(topLevelFolder)) {
-      parentPath.shift();
-    }
+  const folderPath = [];
+  let currentFolder = selectedFolder;
+  while (currentFolder) {
+    folderPath.unshift(getNodeTitle(currentFolder));
+    currentFolder = folderParents.get(currentFolder.id) || null;
   }
-  breadcrumb.textContent = parentPath.join(" / ");
-  breadcrumb.hidden = !parentPath.length;
+  breadcrumb.textContent = folderPath.join(" > ");
+  breadcrumb.hidden = !selectedFolder;
   backButton.hidden = !selectedFolder;
 
   if (!selectedFolder) {
     for (const item of sortItems(rootItems)) {
       bookmarkGrid.append(item.url ? createBookmarkCard(item) : createFolderCard(item));
     }
+    animateFolderTransition(direction);
     if (!rootItems.length) {
       showEmptyMessage("目前沒有書籤資料夾。新增的 Chrome 書籤會自動顯示在這裡。");
     }
@@ -586,14 +601,15 @@ function renderContents() {
       url: child.url
     }) : createFolderCard(child));
   }
+  animateFolderTransition(direction);
   if (!children.length) {
     showEmptyMessage("這個資料夾目前是空的。");
   }
 }
 
-function render() {
+function render(direction = null) {
   loadCurrentFolderSettings();
-  renderContents();
+  renderContents(direction);
 }
 
 function initialize() {
@@ -615,10 +631,9 @@ function initialize() {
     rootItems = rootChildren.map((child) => child.url
       ? { ...child, title: getNodeTitle(child), folderPath: [] }
       : child);
-    folderPaths = new Map();
     folderParents = new Map();
     for (const folder of rootFolders) {
-      collectFolders(folder, [], folderPaths, folderParents);
+      collectFolders(folder, folderParents);
     }
     selectedFolder = null;
     chrome.storage.local.get([
@@ -635,9 +650,10 @@ function initialize() {
       legacyViewSettings = normalizeViewSettings(stored.bookmarkViewSettings);
       faviconCache = normalizeFaviconCache(stored.bookmarkFaviconCache);
       legacyViewSettings.displayMode = "list";
-      selectedFolder = rootFolders.find((folder) => folder.folderType === "bookmarks-bar") ||
+      bookmarkHomeFolder = rootFolders.find((folder) => folder.folderType === "bookmarks-bar") ||
         rootFolders[0] ||
         null;
+      selectedFolder = bookmarkHomeFolder;
       viewSettingsButton.disabled = false;
       render();
     });
@@ -646,6 +662,14 @@ function initialize() {
 
 viewSettingsButton.addEventListener("click", () => {
   setViewSettingsOpen(viewSettingsPanel.hidden);
+});
+
+homeButton.addEventListener("click", () => {
+  if (!bookmarkHomeFolder || selectedFolder === bookmarkHomeFolder) {
+    return;
+  }
+  selectedFolder = bookmarkHomeFolder;
+  render("back");
 });
 
 viewSettingsPanel.addEventListener("change", (event) => {
@@ -674,7 +698,7 @@ document.addEventListener("keydown", (event) => {
 
 backButton.addEventListener("click", () => {
   selectedFolder = folderParents.get(selectedFolder.id) || null;
-  render();
+  render("back");
 });
 
 initialize();
