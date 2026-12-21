@@ -24,6 +24,16 @@
               <p id="breadcrumb" class="breadcrumb" hidden></p>
             </div>
             <div class="heading-actions">
+              <button id="edit-mode-button" class="edit-mode-button" type="button" aria-label="調整書籤順序" title="調整書籤順序" aria-pressed="false" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"></path>
+                </svg>
+              </button>
+              <button id="order-cancel-button" class="order-cancel-button" type="button" aria-label="取消排序" title="取消排序" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+              </button>
               <button id="view-settings-button" class="view-settings-button" type="button" aria-label="檢視設定" aria-expanded="false" aria-controls="view-settings" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path>
@@ -48,10 +58,6 @@
                   <label><input id="show-icon" type="checkbox">網站圖示</label>
                   <label><input id="show-title" type="checkbox">標題</label>
                 </fieldset>
-                <label class="card-size-control" for="card-size">
-                  <span>卡片大小</span>
-                  <input id="card-size" type="range" min="160" max="360" step="20" value="320">
-                </label>
               </div>
             </div>
           </div>
@@ -59,6 +65,28 @@
           <div id="bookmark-grid" class="bookmark-grid"></div>
         </section>
       </main>
+    </div>
+    <dialog id="bookmark-editor" class="bookmark-editor" aria-labelledby="bookmark-editor-title">
+      <form id="bookmark-editor-form">
+        <h2 id="bookmark-editor-title">編輯書籤</h2>
+        <label class="editor-field" for="bookmark-title-input">
+          <span>名稱</span>
+          <input id="bookmark-title-input" name="title" type="text" autocomplete="off">
+        </label>
+        <label id="bookmark-url-field" class="editor-field" for="bookmark-url-input">
+          <span>網址</span>
+          <input id="bookmark-url-input" name="url" type="url" autocomplete="url" required>
+        </label>
+        <p id="bookmark-editor-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button id="bookmark-editor-cancel" class="editor-button" type="button">取消</button>
+          <button id="bookmark-editor-save" class="editor-button primary" type="submit">儲存</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="bookmark-action-menu" class="bookmark-action-menu" role="menu" aria-label="書籤操作" hidden>
+      <button id="bookmark-action-edit" class="bookmark-action-menu-item" type="button" role="menuitem">編輯</button>
+      <button id="bookmark-action-delete" class="bookmark-action-menu-item delete" type="button" role="menuitem">刪除</button>
     </div>
   </body>
 </html>

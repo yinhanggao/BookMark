@@ -25,7 +25,6 @@ body {
   min-height: 100vh;
   margin: 0;
   background-color: #9ab9c1;
-  background-image: url("./%E5%A4%A2%E8%97%8D%E6%9F%94%E5%85%89%E5%B0%91%E5%A5%B3%E8%82%96%E5%83%8F3840%20x%202160.png");
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
@@ -73,8 +72,21 @@ input {
   gap: 10px;
 }
 
+.heading-actions.is-ordering #order-cancel-button {
+  order: 1;
+}
+
+.heading-actions.is-ordering #edit-mode-button {
+  order: 2;
+}
+
+.heading-actions.is-ordering #view-settings-button {
+  order: 3;
+}
+
 .back-button,
-.home-button {
+.home-button,
+.edit-mode-button {
   display: inline-flex;
   min-height: 34px;
   align-items: center;
@@ -88,7 +100,7 @@ input {
   box-shadow: var(--glass-highlight), var(--glass-shadow);
   backdrop-filter: blur(18px) saturate(165%);
   -webkit-backdrop-filter: blur(18px) saturate(165%);
-  transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), border-color 220ms ease, background-color 220ms ease, box-shadow 240ms ease;
+  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 240ms ease;
 }
 
 .home-button {
@@ -97,6 +109,83 @@ input {
   height: 36px;
   min-height: 36px;
   padding: 0;
+}
+
+.edit-mode-button {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.order-cancel-button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(173, 47, 62, 0.5);
+  border-radius: 9px;
+  background: rgba(204, 55, 73, 0.9);
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(145, 36, 52, 0.22);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.order-cancel-button:not(:disabled):hover {
+  background: rgba(177, 38, 57, 0.98);
+  box-shadow: 0 6px 16px rgba(145, 36, 52, 0.3);
+}
+
+.order-cancel-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.order-cancel-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.edit-mode-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.edit-mode-button[aria-pressed="true"] {
+  border-color: rgba(77, 67, 196, 0.8);
+  background: rgba(97, 88, 223, 0.9);
+  color: white;
+  box-shadow: 0 0 0 3px rgba(97, 88, 223, 0.18), 0 5px 14px rgba(73, 62, 178, 0.28);
+}
+
+.edit-mode-button[aria-pressed="true"]:not(:disabled):hover {
+  background: rgba(80, 71, 204, 0.98);
+  color: white;
+}
+
+.edit-mode-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.back-button:disabled,
+.home-button:disabled,
+.view-settings-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  filter: saturate(0.55);
 }
 
 .home-button svg {
@@ -109,16 +198,18 @@ input {
   stroke-width: 1.7;
 }
 
-.back-button:hover,
-.home-button:hover {
-  transform: translateY(-1px);
+.back-button:not(:disabled):hover,
+.home-button:not(:disabled):hover,
+.edit-mode-button:not(:disabled):hover {
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.9);
   color: #5148c7;
 }
 
 .back-button[hidden],
-.home-button[hidden] {
+.home-button[hidden],
+.edit-mode-button[hidden],
+.order-cancel-button[hidden] {
   display: none;
 }
 
@@ -152,20 +243,19 @@ h2 {
   box-shadow: var(--glass-highlight), var(--glass-shadow);
   backdrop-filter: blur(18px) saturate(165%);
   -webkit-backdrop-filter: blur(18px) saturate(165%);
-  transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), border-color 220ms ease, background-color 220ms ease, box-shadow 240ms ease;
+  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 240ms ease;
 }
 
-.view-settings-button:hover,
-.view-settings-button[aria-expanded="true"] {
-  transform: translateY(-1px);
+.view-settings-button:not(:disabled):hover,
+.view-settings-button[aria-expanded="true"]:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.9);
   color: #5148c7;
 }
 
 .view-settings-button:disabled {
-  cursor: wait;
-  opacity: 0.55;
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .view-settings-button svg {
@@ -235,21 +325,6 @@ h2 {
   accent-color: #6158df;
 }
 
-.card-size-control {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 7px;
-  margin-top: 12px;
-  color: #365367;
-  font-size: 11px;
-}
-
-.card-size-control input {
-  width: 100%;
-  margin: 0;
-  accent-color: #6158df;
-}
-
 .bookmark-grid {
   display: flex;
   flex-wrap: wrap;
@@ -261,6 +336,88 @@ h2 {
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
+}
+
+.bookmark-item {
+  display: contents;
+}
+
+.bookmark-grid.is-editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.bookmark-grid.is-editing .bookmark-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.bookmark-grid.is-editing .bookmark-card {
+  width: auto;
+  max-width: 100%;
+  flex: 1 1 auto;
+  cursor: default;
+  opacity: 0.55;
+  pointer-events: none;
+  transform: none;
+}
+
+.bookmark-grid[data-display-mode="list"].is-editing .bookmark-card {
+  width: auto;
+  max-width: none;
+  flex: 1 1 auto;
+}
+
+.bookmark-grid.is-editing .bookmark-card:hover {
+  transform: none;
+}
+
+.order-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.order-move-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 8px;
+  background: var(--glass-fill);
+  color: #365367;
+  cursor: pointer;
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+
+.order-move-button:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.92);
+  color: #5148c7;
+}
+
+.order-move-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.order-move-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .bookmark-grid.folder-enter-forward {
@@ -297,20 +454,20 @@ h2 {
   display: flex;
   flex: 0 1 auto;
   width: fit-content;
-  max-width: min(var(--card-size, 320px), 100%);
+  max-width: min(320px, 100%);
   min-width: 0;
-  height: 88px;
-  min-height: 88px;
+  height: 40px;
+  min-height: 40px;
   align-items: center;
   gap: 13px;
-  padding: 15px;
+  padding: 0 15px;
   border: 1px solid var(--glass-edge);
   border-radius: 13px;
   background: var(--glass-fill);
   color: inherit;
   text-align: left;
   text-decoration: none;
-  transition: transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1), border-color 220ms ease, box-shadow 260ms cubic-bezier(0.22, 0.61, 0.36, 1), background-color 220ms ease;
+  transition: border-color 220ms ease, box-shadow 260ms cubic-bezier(0.22, 0.61, 0.36, 1), background-color 220ms ease;
   box-shadow: var(--glass-highlight), var(--glass-shadow);
   backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
@@ -318,7 +475,6 @@ h2 {
 
 a.bookmark-card:hover,
 button.bookmark-card:hover {
-  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.9);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 32px rgba(32, 61, 80, 0.22);
@@ -334,7 +490,7 @@ button.bookmark-card {
   flex: 0 0 auto;
   height: 40px;
   min-height: 40px;
-  padding: 3px 9px;
+  padding: 0 9px;
   border-radius: 9px;
 }
 
@@ -356,11 +512,6 @@ button.bookmark-card {
   width: 40px;
   height: 40px;
   flex-basis: 40px;
-}
-
-.bookmark-grid[data-display-mode="cards"] .bookmark-card:not(.icon-only) {
-  height: clamp(64px, calc(var(--card-size, 320px) * 0.275), 100px);
-  min-height: clamp(64px, calc(var(--card-size, 320px) * 0.275), 100px);
 }
 
 .bookmark-grid.hide-icon .bookmark-card.icon-only {
@@ -445,17 +596,17 @@ button.bookmark-card {
   display: none;
 }
 
-.bookmark-card:nth-child(4n + 2) .card-icon {
+.bookmark-item:nth-child(4n + 2) .card-icon {
   background: rgba(255, 244, 233, 0.28);
   color: #d78a37;
 }
 
-.bookmark-card:nth-child(4n + 3) .card-icon {
+.bookmark-item:nth-child(4n + 3) .card-icon {
   background: rgba(234, 248, 243, 0.28);
   color: #419a7c;
 }
 
-.bookmark-card:nth-child(4n + 4) .card-icon {
+.bookmark-item:nth-child(4n + 4) .card-icon {
   background: rgba(255, 240, 242, 0.28);
   color: #cf7181;
 }
@@ -505,35 +656,35 @@ button.bookmark-card {
 }
 
 .bookmark-grid[data-display-mode="cards"] .card-icon {
-  width: clamp(28px, calc(var(--card-size, 320px) * 0.125), 45px);
-  height: clamp(28px, calc(var(--card-size, 320px) * 0.125), 45px);
-  flex-basis: clamp(28px, calc(var(--card-size, 320px) * 0.125), 45px);
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
 }
 
 .bookmark-grid[data-display-mode="cards"] .card-icon .favicon {
-  width: clamp(18px, calc(var(--card-size, 320px) * 0.075), 28px);
-  height: clamp(18px, calc(var(--card-size, 320px) * 0.075), 28px);
+  width: 24px;
+  height: 24px;
 }
 
 .bookmark-grid[data-display-mode="cards"] .bookmark-card.icon-only {
-  flex-basis: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  width: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  min-width: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  height: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  min-height: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
+  flex-basis: 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
 }
 
 .bookmark-grid[data-display-mode="cards"] .bookmark-card.icon-only .card-icon {
-  width: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  height: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
-  flex-basis: clamp(24px, calc(var(--card-size, 320px) * 0.125), 45px);
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
 }
 
 .card-copy {
   display: grid;
   width: max-content;
   min-width: 0;
-  max-width: calc(var(--card-size, 320px) - 85px);
+  max-width: 235px;
   gap: 6px;
 }
 
@@ -595,6 +746,140 @@ button.bookmark-card {
   display: none;
 }
 
+.bookmark-editor {
+  width: min(420px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 16px;
+  background: rgba(235, 244, 249, 0.82);
+  color: #203548;
+  box-shadow: 0 24px 70px rgba(24, 43, 58, 0.3);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+}
+
+.bookmark-editor::backdrop {
+  background: rgba(18, 30, 40, 0.32);
+  backdrop-filter: blur(4px);
+}
+
+.bookmark-editor form {
+  display: grid;
+  gap: 16px;
+}
+
+.bookmark-editor h2 {
+  font-size: 18px;
+}
+
+.editor-field {
+  display: grid;
+  gap: 7px;
+  color: #365367;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.editor-field[hidden] {
+  display: none;
+}
+
+.editor-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.52);
+  color: #203548;
+  font-size: 13px;
+}
+
+.editor-field input:focus {
+  border-color: rgba(97, 88, 223, 0.6);
+  box-shadow: 0 0 0 3px rgba(97, 88, 223, 0.14);
+}
+
+.editor-error {
+  margin: 0;
+  color: #b33246;
+  font-size: 12px;
+}
+
+.editor-error[hidden] {
+  display: none;
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.editor-button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #29465b;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.editor-button.primary {
+  background: rgba(97, 88, 223, 0.86);
+  color: white;
+}
+
+.editor-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.bookmark-action-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  width: min(180px, calc(100vw - 16px));
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  background: rgba(235, 244, 249, 0.86);
+  box-shadow: 0 16px 42px rgba(24, 43, 58, 0.24);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+}
+
+.bookmark-action-menu[hidden] {
+  display: none;
+}
+
+.bookmark-action-menu-item {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #29465b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.bookmark-action-menu-item:hover,
+.bookmark-action-menu-item:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.bookmark-action-menu-item.delete {
+  color: #b33246;
+}
+
 @media (max-width: 900px) {
   .main-content {
     padding: 44px 30px 24px;
@@ -618,7 +903,7 @@ button.bookmark-card {
 
   .bookmark-card {
     gap: 10px;
-    padding: 11px;
+    padding: 0 11px;
   }
 
   .section-heading-main {
