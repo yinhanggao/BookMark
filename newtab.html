@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7fb">
+    <title>Bookmark</title>
+    <link rel="icon" type="image/svg+xml" href="bookmark.svg">
+    <link rel="stylesheet" href="styles.css">
+    <script src="newtab.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="main-content">
+        <section class="content-section" aria-label="書籤內容">
+          <div class="section-heading">
+            <div class="section-heading-main">
+              <p id="breadcrumb" class="breadcrumb" hidden></p>
+              <button id="back-button" class="back-button" type="button" aria-label="返回資料夾" title="返回資料夾" hidden>←</button>
+            </div>
+            <div class="heading-actions">
+              <button id="view-settings-button" class="view-settings-button" type="button" aria-label="檢視設定" aria-expanded="false" aria-controls="view-settings" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path>
+                  <circle cx="15" cy="7" r="2"></circle>
+                  <circle cx="9" cy="17" r="2"></circle>
+                </svg>
+              </button>
+              <div id="view-settings" class="view-settings" role="dialog" aria-label="檢視設定" hidden>
+                <fieldset class="setting-group">
+                  <legend>排序方式</legend>
+                  <label><input type="radio" name="sort-by" value="original">Chrome 順序</label>
+                  <label><input type="radio" name="sort-by" value="title-asc">名稱 A–Z</label>
+                  <label><input type="radio" name="sort-by" value="date-desc">最近新增</label>
+                </fieldset>
+                <fieldset class="setting-group">
+                  <legend>顯示方式</legend>
+                  <label><input type="radio" name="display-mode" value="list">列表</label>
+                  <label><input type="radio" name="display-mode" value="cards">卡片</label>
+                </fieldset>
+                <fieldset class="setting-group">
+                  <legend>顯示內容</legend>
+                  <label><input id="show-icon" type="checkbox">網站圖示</label>
+                  <label><input id="show-title" type="checkbox">標題</label>
+                </fieldset>
+                <label class="card-size-control" for="card-size">
+                  <span>卡片大小</span>
+                  <input id="card-size" type="range" min="160" max="360" step="20" value="320">
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="status-message" class="status-message" role="status" hidden></div>
+          <div id="bookmark-grid" class="bookmark-grid"></div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
