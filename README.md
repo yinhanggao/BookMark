@@ -20,13 +20,15 @@
 
 ## 安裝
 
-1. 下載或 clone 此專案，並確認 `manifest.json`、程式檔與桌布都保留在同一個資料夾。
+1. 從 [GitHub 下載 Bookmark-v1.0.0.zip](https://github.com/yinhanggao/BookMark/raw/main/dist/BookMark-v1.0.0.zip)，並解壓縮。
 2. 在 Chrome 開啟 `chrome://extensions`。
 3. 開啟右上角的「開發人員模式」。
-4. 點選「載入未封裝項目」，選擇本專案資料夾。
+4. 點選「載入未封裝項目」，選擇解壓縮後包含 `manifest.json` 的資料夾。
 5. 開啟新分頁即可使用 Bookmark。
 
 修改專案檔案後，請回到 `chrome://extensions` 按下擴充功能的重新載入按鈕。
+
+完整原始碼與其他版本可在 [GitHub 專案頁](https://github.com/yinhanggao/BookMark) 查看。
 
 ## 使用方式
 
@@ -51,3 +53,4 @@
 - `styles.css`：介面樣式與桌布設定。
 - `bookmark.svg`：網頁圖示。
 - `3840 x 2160/`：每次開新分頁隨機顯示的背景圖片。
+- `dist/BookMark-v1.0.0.zip`：可直接安裝的擴充功能封裝檔。
