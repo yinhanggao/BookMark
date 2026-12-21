@@ -20,7 +20,14 @@ const bookmarkEditorSaveButton = document.querySelector("#bookmark-editor-save")
 const bookmarkEditorCancelButton = document.querySelector("#bookmark-editor-cancel");
 const bookmarkActionMenu = document.querySelector("#bookmark-action-menu");
 const bookmarkActionEditButton = document.querySelector("#bookmark-action-edit");
+const bookmarkActionMoveButton = document.querySelector("#bookmark-action-move");
 const bookmarkActionDeleteButton = document.querySelector("#bookmark-action-delete");
+const bookmarkMoveDialog = document.querySelector("#bookmark-move-dialog");
+const bookmarkMoveForm = document.querySelector("#bookmark-move-form");
+const bookmarkMoveFolderSelect = document.querySelector("#bookmark-move-folder");
+const bookmarkMoveError = document.querySelector("#bookmark-move-error");
+const bookmarkMoveConfirmButton = document.querySelector("#bookmark-move-confirm");
+const bookmarkMoveCancelButton = document.querySelector("#bookmark-move-cancel");
 
 let rootFolders = [];
 let rootItems = [];
@@ -51,6 +58,7 @@ let isBookmarkMutationPending = false;
 let activeEditNodeId = null;
 let activeEditOriginalUrl = null;
 let activeContextNode = null;
+let activeMoveNodeId = null;
 let longPressTimer = 0;
 let longPressPointerId = null;
 let longPressStartX = 0;
@@ -879,6 +887,87 @@ function openBookmarkEditor(node) {
   bookmarkTitleInput.focus();
 }
 
+function openBookmarkMoveDialog(node) {
+  activeMoveNodeId = String(node.id);
+  bookmarkMoveFolderSelect.replaceChildren();
+  bookmarkMoveError.textContent = "";
+  bookmarkMoveError.hidden = true;
+  bookmarkMoveConfirmButton.disabled = false;
+
+  const movingFolder = !node.url;
+  const excludedFolderIds = new Set();
+  if (movingFolder) {
+    const collectDescendants = (folder) => {
+      excludedFolderIds.add(String(folder.id));
+      for (const child of folder.children || []) {
+        if (!child.url) {
+          collectDescendants(child);
+        }
+      }
+    };
+    collectDescendants(node);
+  }
+
+  const getFolderDepth = (folder) => {
+    let depth = 0;
+    let parent = folderParents.get(String(folder.id)) || null;
+    while (parent) {
+      depth += 1;
+      parent = folderParents.get(String(parent.id)) || null;
+    }
+    return depth;
+  };
+
+  for (const folder of foldersById.values()) {
+    if (excludedFolderIds.has(String(folder.id))) {
+      continue;
+    }
+    const option = document.createElement("option");
+    option.value = String(folder.id);
+    const depth = getFolderDepth(folder);
+    option.textContent = `${"— ".repeat(depth)}${getNodeTitle(folder)}`;
+    if (String(folder.id) === String(node.parentId)) {
+      option.selected = true;
+    }
+    bookmarkMoveFolderSelect.append(option);
+  }
+
+  if (!bookmarkMoveFolderSelect.options.length) {
+    bookmarkMoveError.textContent = "沒有可移入的資料夾。";
+    bookmarkMoveError.hidden = false;
+    bookmarkMoveConfirmButton.disabled = true;
+  }
+  bookmarkMoveDialog.showModal();
+  bookmarkMoveFolderSelect.focus();
+}
+
+function moveBookmarkNode() {
+  if (!activeMoveNodeId || isBookmarkMutationPending) {
+    return;
+  }
+  const destinationId = bookmarkMoveFolderSelect.value;
+  if (!destinationId) {
+    bookmarkMoveError.textContent = "請選擇目的地資料夾。";
+    bookmarkMoveError.hidden = false;
+    return;
+  }
+
+  isBookmarkMutationPending = true;
+  bookmarkMoveConfirmButton.disabled = true;
+  chrome.bookmarks.move(activeMoveNodeId, { parentId: destinationId }, () => {
+    const error = chrome.runtime.lastError;
+    isBookmarkMutationPending = false;
+    bookmarkMoveConfirmButton.disabled = false;
+    if (error) {
+      bookmarkMoveError.textContent = `無法移動項目：${error.message}`;
+      bookmarkMoveError.hidden = false;
+      return;
+    }
+    bookmarkMoveDialog.close();
+    refreshBookmarkTree();
+  });
+}
+
 function refreshBookmarkTree(onComplete = null) {
   const previousFolderId = selectedFolder ? String(selectedFolder.id) : null;
   chrome.bookmarks.getTree((tree) => {
@@ -1145,6 +1234,15 @@ bookmarkActionEditButton.addEventListener("click", () => {
   openBookmarkEditor(node);
 });
 
+bookmarkActionMoveButton.addEventListener("click", () => {
+  if (!activeContextNode || isBookmarkMutationPending) {
+    return;
+  }
+  const node = activeContextNode;
+  closeBookmarkActionMenu();
+  openBookmarkMoveDialog(node);
+});
+
 bookmarkActionDeleteButton.addEventListener("click", () => {
   if (!activeContextNode || isBookmarkMutationPending) {
     return;
@@ -1152,6 +1250,19 @@ bookmarkActionDeleteButton.addEventListener("click", () => {
   const node = activeContextNode;
   closeBookmarkActionMenu();
   deleteBookmarkNode(node);
+});
+
+bookmarkMoveCancelButton.addEventListener("click", () => {
+  bookmarkMoveDialog.close();
+});
+
+bookmarkMoveDialog.addEventListener("close", () => {
+  activeMoveNodeId = null;
+});
+
+bookmarkMoveForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  moveBookmarkNode();
 });
 
 editModeButton.addEventListener("click", () => {

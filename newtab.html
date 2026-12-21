@@ -84,8 +84,23 @@
         </div>
       </form>
     </dialog>
+    <dialog id="bookmark-move-dialog" class="bookmark-editor" aria-labelledby="bookmark-move-title">
+      <form id="bookmark-move-form">
+        <h2 id="bookmark-move-title">移動書籤項目</h2>
+        <label class="editor-field" for="bookmark-move-folder">
+          <span>目的地資料夾</span>
+          <select id="bookmark-move-folder" name="folder" required></select>
+        </label>
+        <p id="bookmark-move-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button id="bookmark-move-cancel" class="editor-button" type="button">取消</button>
+          <button id="bookmark-move-confirm" class="editor-button primary" type="submit">移動</button>
+        </div>
+      </form>
+    </dialog>
     <div id="bookmark-action-menu" class="bookmark-action-menu" role="menu" aria-label="書籤操作" hidden>
       <button id="bookmark-action-edit" class="bookmark-action-menu-item" type="button" role="menuitem">編輯</button>
+      <button id="bookmark-action-move" class="bookmark-action-menu-item" type="button" role="menuitem">移動</button>
       <button id="bookmark-action-delete" class="bookmark-action-menu-item delete" type="button" role="menuitem">刪除</button>
     </div>
   </body>
