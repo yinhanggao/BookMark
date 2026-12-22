@@ -20,7 +20,7 @@
 
 ## 安裝
 
-1. 從 [GitHub 下載 Bookmark-v1.0.0.zip](https://github.com/yinhanggao/BookMark/raw/main/dist/BookMark-v1.0.0.zip)，並解壓縮。
+1. 從 [GitHub 下載 Bookmark-v1.0.1.zip](https://github.com/yinhanggao/BookMark/raw/main/dist/BookMark-v1.0.1.zip)，並解壓縮。
 2. 在 Chrome 開啟 `chrome://extensions`。
 3. 開啟右上角的「開發人員模式」。
 4. 點選「載入未封裝項目」，選擇解壓縮後包含 `manifest.json` 的資料夾。
@@ -33,6 +33,7 @@
 ## 使用方式
 
 - 點擊資料夾卡片進入資料夾，使用左上角的箭頭返回上一層。
+- 點擊 http 或 https 書籤會在目前分頁開啟。
 - 點擊右上角的排序圖示進入列表排序模式，使用每列的上移／下移按鈕調整；再次點亮的排序圖示套用，紅底叉號捨棄變更。
 - 一般瀏覽時長按卡片開啟操作選單，可編輯或刪除項目；刪除資料夾會一併刪除其中所有內容。
 - 中鍵點擊資料夾卡片，在背景分頁開啟其中所有書籤，包含子資料夾。
@@ -53,4 +54,4 @@
 - `styles.css`：介面樣式與桌布設定。
 - `bookmark.svg`：網頁圖示。
 - `3840 x 2160/`：每次開新分頁隨機顯示的背景圖片。
-- `dist/BookMark-v1.0.0.zip`：可直接安裝的擴充功能封裝檔。
+- `dist/BookMark-v1.0.1.zip`：可直接安裝的擴充功能封裝檔。

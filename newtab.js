@@ -696,10 +696,8 @@ function createBookmarkCard(bookmark) {
   card.title = bookmark.title || "未命名書籤";
   if (card instanceof HTMLAnchorElement) {
     card.href = bookmark.url;
-    card.target = "_blank";
-    card.rel = "noopener noreferrer";
     card.draggable = false;
-    card.setAttribute("aria-label", `在新分頁開啟：${bookmark.title || "未命名書籤"}`);
+    card.setAttribute("aria-label", `開啟書籤：${bookmark.title || "未命名書籤"}`);
     card.addEventListener("click", (event) => {
       if (consumeSuppressedCardClick(event, bookmark.id) || isEditMode) {
         event.preventDefault();
