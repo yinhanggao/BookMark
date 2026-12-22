@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f6f7fb">
+    <meta name="theme-color" content="#b3c5cc">
     <title>Bookmark</title>
     <link rel="icon" type="image/svg+xml" href="bookmark.svg">
     <link rel="stylesheet" href="styles.css">
@@ -14,26 +14,7 @@
       <main class="main-content">
         <section class="content-section" aria-label="書籤內容">
           <div class="section-heading">
-            <div class="section-heading-main">
-              <button id="home-button" class="home-button" type="button" aria-label="回到書籤頁" title="回到書籤頁">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"></path>
-                </svg>
-              </button>
-              <button id="back-button" class="back-button" type="button" aria-label="返回資料夾" title="返回資料夾" hidden>←</button>
-              <p id="breadcrumb" class="breadcrumb" hidden></p>
-            </div>
             <div class="heading-actions">
-              <button id="edit-mode-button" class="edit-mode-button" type="button" aria-label="調整書籤順序" title="調整書籤順序" aria-pressed="false" disabled>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"></path>
-                </svg>
-              </button>
-              <button id="order-cancel-button" class="order-cancel-button" type="button" aria-label="取消排序" title="取消排序" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 6 12 12M18 6 6 18"></path>
-                </svg>
-              </button>
               <button id="view-settings-button" class="view-settings-button" type="button" aria-label="檢視設定" aria-expanded="false" aria-controls="view-settings" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path>
@@ -62,13 +43,17 @@
             </div>
           </div>
           <div id="status-message" class="status-message" role="status" hidden></div>
-          <div id="bookmark-grid" class="bookmark-grid"></div>
+          <div class="bookmark-scroll">
+            <div id="bookmark-grid" class="bookmark-grid" data-display-mode="list"></div>
+          </div>
         </section>
+        <section id="folder-panel" aria-label="資料夾內容" hidden></section>
       </main>
     </div>
     <dialog id="bookmark-editor" class="bookmark-editor" aria-labelledby="bookmark-editor-title">
       <form id="bookmark-editor-form">
         <h2 id="bookmark-editor-title">編輯書籤</h2>
+        <p id="create-location" hidden></p>
         <label class="editor-field" for="bookmark-title-input">
           <span>名稱</span>
           <input id="bookmark-title-input" name="title" type="text" autocomplete="off">
@@ -99,6 +84,9 @@
       </form>
     </dialog>
     <div id="bookmark-action-menu" class="bookmark-action-menu" role="menu" aria-label="書籤操作" hidden>
+      <button id="bookmark-action-add" class="bookmark-action-menu-item" type="button" role="menuitem">新增書籤</button>
+      <button id="bookmark-action-folder" class="bookmark-action-menu-item" type="button" role="menuitem">新增資料夾</button>
+      <button id="bookmark-action-copy" class="bookmark-action-menu-item" type="button" role="menuitem">複製網址</button>
       <button id="bookmark-action-edit" class="bookmark-action-menu-item" type="button" role="menuitem">編輯</button>
       <button id="bookmark-action-move" class="bookmark-action-menu-item" type="button" role="menuitem">移動</button>
       <button id="bookmark-action-delete" class="bookmark-action-menu-item delete" type="button" role="menuitem">刪除</button>

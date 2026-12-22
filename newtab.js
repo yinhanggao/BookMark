@@ -1,13 +1,10 @@
 "use strict";
 
-const breadcrumb = document.querySelector("#breadcrumb");
+const folderPanel = document.querySelector("#folder-panel");
+let panelFolderId = null;
+const expandedFolders = new Set();
 const bookmarkGrid = document.querySelector("#bookmark-grid");
 const statusMessage = document.querySelector("#status-message");
-const headingActions = document.querySelector(".heading-actions");
-const homeButton = document.querySelector("#home-button");
-const backButton = document.querySelector("#back-button");
-const editModeButton = document.querySelector("#edit-mode-button");
-const orderCancelButton = document.querySelector("#order-cancel-button");
 const viewSettingsButton = document.querySelector("#view-settings-button");
 const viewSettingsPanel = document.querySelector("#view-settings");
 const bookmarkEditor = document.querySelector("#bookmark-editor");
@@ -29,8 +26,6 @@ const bookmarkMoveError = document.querySelector("#bookmark-move-error");
 const bookmarkMoveConfirmButton = document.querySelector("#bookmark-move-confirm");
 const bookmarkMoveCancelButton = document.querySelector("#bookmark-move-cancel");
 
-let rootFolders = [];
-let rootItems = [];
 let selectedFolder = null;
 let bookmarkHomeFolder = null;
 let folderParents = new Map();
@@ -45,48 +40,31 @@ let viewSettings = { ...DEFAULT_VIEW_SETTINGS };
 let viewSettingsByFolder = {};
 let legacyViewSettings = { ...DEFAULT_VIEW_SETTINGS };
 let activeSettingsKey = "root";
-let faviconAccentWarningShown = false;
-let faviconCache = {};
-let faviconCacheSaveTimer = 0;
 let folderOpenFeedbackTimer = 0;
-let folderTransitionHandler = null;
-let isEditMode = false;
-let editOriginalOrder = null;
-let editDraftOrder = null;
-let editPreviousDisplayMode = null;
 let isBookmarkMutationPending = false;
+const addBookmarkButton = document.querySelector("#bookmark-action-add");
+const addFolderButton = document.querySelector("#bookmark-action-folder");
+const copyUrlButton = document.querySelector("#bookmark-action-copy");
+const createLocation = document.querySelector("#create-location");
+let menuParent = null;
+let createParentId = null;
 let activeEditNodeId = null;
-let activeEditOriginalUrl = null;
 let activeContextNode = null;
 let activeMoveNodeId = null;
-let longPressTimer = 0;
-let longPressPointerId = null;
-let longPressStartX = 0;
-let longPressStartY = 0;
-let suppressedClickNodeId = null;
-let suppressedClickTimer = 0;
 
 const SORT_OPTIONS = ["original", "title-asc", "date-desc"];
 const DISPLAY_MODES = ["list", "cards"];
-const BACKGROUND_IMAGE_PATHS = [
-  "3840 x 2160/3840 x 2160藍色夢境中的黑髮少女.png",
-  "3840 x 2160/3840 x 2160白玫瑰與薄霧少女.png",
-  "3840 x 2160/3840 x 2160柔光藍背景下的金髮心形手勢肖像.png",
-  "3840 x 2160/3840 x 2160夢藍柔光少女肖像.png",
-  "3840 x 2160/3840 x 2160夢幻金髮白襯衫肖像.png",
-  "3840 x 2160/3840 x 2160夢幻金髮少女與柔美花束.png",
-  "3840 x 2160/3840 x 2160夢幻柔光下的黑色高領肖像.png"
+const MORANDI_COLORS = [
+  "#B3C5CC", "#A9C2BE", "#B8C6B5", "#C7C9B4",
+  "#D9CDBA", "#D6C1B4", "#D6BDBD", "#CAB9C4",
+  "#C3BFD2", "#B6BFD1", "#BFC7C8", "#CCC5BE"
 ];
 const EMOJI_ONLY_PATTERN = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3])[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3#*0-9\u{E0020}-\u{E007F}]+$/u;
-const MAX_FAVICON_CACHE_BYTES = 4 * 1024 * 1024;
-const FAVICON_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function setRandomBackground() {
-  const imagePath = BACKGROUND_IMAGE_PATHS[
-    Math.floor(Math.random() * BACKGROUND_IMAGE_PATHS.length)
-  ];
-  const imageUrl = new URL(imagePath, document.baseURI);
-  document.body.style.backgroundImage = `url("${imageUrl.href}")`;
+  const color = MORANDI_COLORS[Math.floor(Math.random() * MORANDI_COLORS.length)];
+  document.documentElement.style.backgroundColor = color;
+  document.querySelector('meta[name="theme-color"]').content = color;
 }
 
 function getNodeTitle(node) {
@@ -119,40 +97,26 @@ function collectFolders(folder, parents, folders, parentFolder = null) {
 }
 
 function isEditableBookmarkNode(node) {
-  return Boolean(node && node.parentId) &&
+  return Boolean(node && node.parentId && !node.unmodifiable) &&
     !["bookmarks-bar", "other", "mobile"].includes(node.folderType);
 }
 
-function suppressNextCardClick(nodeId) {
-  suppressedClickNodeId = String(nodeId);
-  window.clearTimeout(suppressedClickTimer);
-  suppressedClickTimer = window.setTimeout(() => {
-    suppressedClickNodeId = null;
-  }, 800);
-}
-
-function consumeSuppressedCardClick(event, nodeId) {
-  if (suppressedClickNodeId !== String(nodeId)) {
-    return false;
-  }
-  window.clearTimeout(suppressedClickTimer);
-  suppressedClickNodeId = null;
-  event.preventDefault();
-  event.stopPropagation();
-  return true;
-}
-
 function closeBookmarkActionMenu() {
+  menuParent = null;
   bookmarkActionMenu.hidden = true;
   activeContextNode = null;
 }
 
-function showBookmarkActionMenu(node, x, y) {
-  if (isEditMode || !isEditableBookmarkNode(node)) {
+function showBookmarkActionMenu(node, x, y, parent = null) {
+  if (node && !isEditableBookmarkNode(node)) {
     return;
   }
 
   activeContextNode = node;
+  menuParent = parent || (node.url ? foldersById.get(node.parentId) : node);
+  addBookmarkButton.hidden = addFolderButton.hidden = Boolean(node?.url);
+  copyUrlButton.hidden = !node?.url;
+  bookmarkActionEditButton.hidden = bookmarkActionMoveButton.hidden = bookmarkActionDeleteButton.hidden = !node;
   setViewSettingsOpen(false);
   bookmarkActionMenu.hidden = false;
   const bounds = bookmarkActionMenu.getBoundingClientRect();
@@ -162,59 +126,7 @@ function showBookmarkActionMenu(node, x, y) {
     : Math.max(8, y - bounds.height - 10);
   bookmarkActionMenu.style.left = `${left}px`;
   bookmarkActionMenu.style.top = `${top}px`;
-  bookmarkActionEditButton.focus();
-}
-
-function attachBookmarkActionMenu(card, node) {
-  if (!isEditableBookmarkNode(node)) {
-    return;
-  }
-
-  card.addEventListener("pointerdown", (event) => {
-    if (isEditMode || isBookmarkMutationPending || event.button !== 0) {
-      return;
-    }
-    window.clearTimeout(longPressTimer);
-    longPressPointerId = event.pointerId;
-    longPressStartX = event.clientX;
-    longPressStartY = event.clientY;
-    longPressTimer = window.setTimeout(() => {
-      longPressTimer = 0;
-      longPressPointerId = null;
-      suppressNextCardClick(node.id);
-      showBookmarkActionMenu(node, longPressStartX, longPressStartY);
-    }, 550);
-  });
-  card.addEventListener("pointermove", (event) => {
-    if (event.pointerId !== longPressPointerId) {
-      return;
-    }
-    if (Math.hypot(event.clientX - longPressStartX, event.clientY - longPressStartY) > 10) {
-      window.clearTimeout(longPressTimer);
-      longPressTimer = 0;
-      longPressPointerId = null;
-    }
-  });
-  const cancelLongPress = (event) => {
-    if (event.pointerId !== longPressPointerId) {
-      return;
-    }
-    window.clearTimeout(longPressTimer);
-    longPressTimer = 0;
-    longPressPointerId = null;
-  };
-  card.addEventListener("pointerup", cancelLongPress);
-  card.addEventListener("pointercancel", cancelLongPress);
-  card.addEventListener("contextmenu", (event) => {
-    if (isEditMode || isBookmarkMutationPending) {
-      return;
-    }
-    event.preventDefault();
-    window.clearTimeout(longPressTimer);
-    longPressTimer = 0;
-    longPressPointerId = null;
-    showBookmarkActionMenu(node, event.clientX, event.clientY);
-  });
+  (node?.url ? copyUrlButton : addBookmarkButton).focus();
 }
 
 function collectFolderBookmarks(folder, bookmarks = []) {
@@ -258,34 +170,27 @@ async function openFolderBookmarks(folder) {
     }
   }
 
-  const message = failedCount
-    ? "部分書籤無法開啟"
-    : "資料夾內的書籤已在背景開啟";
-  showFolderOpenFeedback(message);
+  if (failedCount) {
+    showFolderOpenFeedback("部分書籤無法開啟");
+  } else {
+    showFolderOpenFeedback("資料夾內的書籤已在背景開啟");
+  }
 }
 
-function sortItems(items) {
+function sortItems(items, settings) {
   const sortedItems = [...items];
-  if (isEditMode) {
-    return editDraftOrder ? [...editDraftOrder] : sortedItems;
-  }
-  if (viewSettings.sortBy === "title-asc") {
+  if (settings.sortBy === "title-asc") {
     sortedItems.sort((left, right) => getNodeTitle(left).localeCompare(getNodeTitle(right), "zh-Hant", {
       sensitivity: "base",
       numeric: true
     }));
-  } else if (viewSettings.sortBy === "date-desc") {
+  } else if (settings.sortBy === "date-desc") {
     sortedItems.sort((left, right) => {
       return (right.dateAdded || 0) - (left.dateAdded || 0) ||
         getNodeTitle(left).localeCompare(getNodeTitle(right), "zh-Hant", { sensitivity: "base" });
     });
   }
   return sortedItems;
-}
-
-function applyViewSettings() {
-  bookmarkGrid.dataset.displayMode = viewSettings.displayMode;
-  bookmarkGrid.classList.toggle("hide-icon", !viewSettings.showIcon);
 }
 
 function syncViewSettingsControls() {
@@ -320,94 +225,22 @@ function normalizeFolderSettings(value) {
   return settings;
 }
 
-function normalizeFaviconCache(value) {
-  const cache = {};
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return cache;
-  }
-
-  for (const [bookmarkUrl, entry] of Object.entries(value)) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      continue;
-    }
-    if (!Number.isFinite(entry.cachedAt) || Date.now() - entry.cachedAt > FAVICON_CACHE_TTL_MS) {
-      continue;
-    }
-
-    const sourceUrl = typeof entry.sourceUrl === "string" ? entry.sourceUrl : "";
-    const dataUrl = typeof entry.dataUrl === "string" && entry.dataUrl.startsWith("data:image/")
-      ? entry.dataUrl
-      : "";
-    const accentColor = typeof entry.accentColor === "string" &&
-      /^rgb\(\d{1,3} \d{1,3} \d{1,3}\)$/.test(entry.accentColor)
-      ? entry.accentColor
-      : "";
-    if (sourceUrl || dataUrl) {
-      cache[bookmarkUrl] = { sourceUrl, dataUrl, accentColor, cachedAt: entry.cachedAt };
-    }
-  }
-  return cache;
-}
-
-function scheduleFaviconCacheSave() {
-  clearTimeout(faviconCacheSaveTimer);
-  faviconCacheSaveTimer = setTimeout(() => {
-    faviconCacheSaveTimer = 0;
-    const entries = Object.entries(faviconCache);
-    let cacheSize = entries.reduce((size, [bookmarkUrl, entry]) => {
-      return size + (bookmarkUrl.length + JSON.stringify(entry).length) * 2;
-    }, 0);
-
-    while (cacheSize > MAX_FAVICON_CACHE_BYTES && entries.length) {
-      const [oldestUrl, oldestEntry] = entries.shift();
-      cacheSize -= (oldestUrl.length + JSON.stringify(oldestEntry).length) * 2;
-      delete faviconCache[oldestUrl];
-    }
-
-    chrome.storage.local.set({ bookmarkFaviconCache: faviconCache }, () => {
-      const error = chrome.runtime.lastError;
-      if (error) {
-        console.warn(`無法儲存網站圖示快取：${error.message}`);
-      }
-    });
-  }, 250);
-}
-
-function cacheFavicon(bookmarkUrl, sourceUrl, imageData) {
-  faviconCache[bookmarkUrl] = {
-    sourceUrl,
-    dataUrl: imageData ? imageData.dataUrl : "",
-    accentColor: imageData && imageData.accentColor ? imageData.accentColor : "",
-    cachedAt: Date.now()
-  };
-  scheduleFaviconCacheSave();
-}
-
-function removeCachedFavicon(bookmarkUrl) {
-  if (Object.prototype.hasOwnProperty.call(faviconCache, bookmarkUrl)) {
-    delete faviconCache[bookmarkUrl];
-    scheduleFaviconCacheSave();
-  }
-}
-
 function getSettingsKey() {
   return selectedFolder ? String(selectedFolder.id) : "root";
 }
 
-function getDefaultDisplayMode() {
-  return selectedFolder && bookmarkHomeFolder &&
-    String(selectedFolder.id) === String(bookmarkHomeFolder.id)
-    ? "cards"
-    : "list";
+function folderSettings(folder) {
+  if (!folder) return DEFAULT_VIEW_SETTINGS;
+  return viewSettingsByFolder[folder.id] || {
+    ...legacyViewSettings,
+    displayMode: folder === bookmarkHomeFolder ? "cards" : "list"
+  };
 }
 
 function loadCurrentFolderSettings() {
   activeSettingsKey = getSettingsKey();
-  viewSettings = viewSettingsByFolder[activeSettingsKey]
-    ? { ...viewSettingsByFolder[activeSettingsKey] }
-    : { ...legacyViewSettings, displayMode: getDefaultDisplayMode() };
+  viewSettings = { ...folderSettings(selectedFolder) };
   syncViewSettingsControls();
-  applyViewSettings();
 }
 
 function saveViewSettings() {
@@ -420,13 +253,12 @@ function saveViewSettings() {
     showTitle: document.querySelector("#show-title").checked
   };
   viewSettingsByFolder[activeSettingsKey] = { ...viewSettings };
-  applyViewSettings();
   renderContents();
 
   chrome.storage.local.set({ bookmarkViewSettingsByFolder: viewSettingsByFolder }, () => {
     const error = chrome.runtime.lastError;
     if (error) {
-      showEmptyMessage(`無法儲存檢視設定：${error.message}`);
+      showFolderOpenFeedback(`無法儲存檢視設定：${error.message}`);
     }
   });
 }
@@ -436,11 +268,11 @@ function setViewSettingsOpen(isOpen) {
   viewSettingsButton.setAttribute("aria-expanded", String(isOpen));
 }
 
-function createCardCopy(title) {
+function createCardCopy(title, settings) {
   const copy = document.createElement("span");
   copy.className = "card-copy";
 
-  if (viewSettings.showTitle && title) {
+  if ((settings.showTitle || !settings.showIcon) && title) {
     const titleElement = document.createElement("span");
     titleElement.className = "card-title";
     titleElement.title = title;
@@ -467,13 +299,14 @@ function createCardCopy(title) {
   return copy.childElementCount ? copy : null;
 }
 
-function createFolderCard(folder) {
+function createFolderCard(folder, settings, expanded) {
   const title = getNodeTitle(folder);
   const folderEmoji = getFolderEmoji(title);
   const card = document.createElement("button");
   card.type = "button";
   card.className = "bookmark-card folder-card";
-  card.setAttribute("aria-label", `開啟資料夾：${title}`);
+  card.setAttribute("aria-label", `資料夾：${title}`);
+  card.setAttribute("aria-expanded", String(expanded));
   card.title = title;
 
   const icon = document.createElement("span");
@@ -491,18 +324,14 @@ function createFolderCard(folder) {
   }
 
   card.append(icon);
-  const copy = createCardCopy(folderEmoji ? "" : title);
+  const copy = createCardCopy(folderEmoji && settings.showIcon ? "" : title, settings);
   if (copy) {
     card.append(copy);
   } else {
     card.classList.add("icon-only");
   }
   card.addEventListener("click", (event) => {
-    if (consumeSuppressedCardClick(event, folder.id) || event.button !== 0 || isEditMode) {
-      return;
-    }
-    selectedFolder = folder;
-    render("forward");
+    if (event.button === 0 && !isBookmarkMutationPending) toggleFolder(folder, card);
   });
   card.addEventListener("auxclick", (event) => {
     if (event.button !== 1) {
@@ -514,94 +343,134 @@ function createFolderCard(folder) {
   return card;
 }
 
-function getCurrentItems() {
-  return selectedFolder ? selectedFolder.children || [] : rootItems;
+const itemNodes = new WeakMap();
+let dragSource = null;
+let dropMarker = null;
+
+function clearDropMarker() {
+  if (dropMarker) delete dropMarker.dataset.drop;
+  dropMarker = null;
 }
 
-function moveDraftItem(nodeId, direction) {
-  if (!isEditMode || isBookmarkMutationPending || !editDraftOrder) {
+function endDrag() {
+  clearDropMarker();
+  dragSource = null;
+  resumeBookmarkSync();
+}
+
+document.addEventListener("dragstart", event => {
+  const row = event.target.closest(".bookmark-item");
+  const node = itemNodes.get(row);
+  if (!node) return;
+  if (isBookmarkMutationPending || !isEditableBookmarkNode(node)) {
+    event.preventDefault();
     return;
   }
+  closeBookmarkActionMenu();
+  setViewSettingsOpen(false);
+  dragSource = node;
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("application/x-bookmark-item", node.id);
+});
 
-  const currentIndex = editDraftOrder.findIndex((item) => String(item.id) === nodeId);
-  const destinationIndex = currentIndex + direction;
-  if (currentIndex < 0 || destinationIndex < 0 || destinationIndex >= editDraftOrder.length) {
-    return;
-  }
+function getDropPlan(event) {
+  const row = event.target.closest(".bookmark-item");
+  const target = itemNodes.get(row);
+  const source = dragSource;
+  if (!source || isBookmarkMutationPending || target === source || target?.unmodifiable) return null;
+  const grid = event.target.closest(".bookmark-grid");
+  let parent = grid ? foldersById.get(grid.dataset.folderId)
+    : event.target.closest("#folder-panel") ? foldersById.get(panelFolderId)
+    : event.target.closest(".bookmark-scroll") ? bookmarkHomeFolder : null;
+  if (!parent) return null;
 
-  const [item] = editDraftOrder.splice(currentIndex, 1);
-  editDraftOrder.splice(destinationIndex, 0, item);
-  renderContents();
-
-  const movedItem = [...bookmarkGrid.children].find((candidate) => {
-    return candidate.dataset.bookmarkId === nodeId;
-  });
-  const focusDirection = direction < 0 ? "up" : "down";
-  if (movedItem) {
-    const preferredTarget = movedItem.querySelector(`.order-move-${focusDirection}`);
-    const focusTarget = preferredTarget && !preferredTarget.disabled
-      ? preferredTarget
-      : movedItem.querySelector(".order-move-button:not(:disabled)");
-    if (focusTarget) {
-      focusTarget.focus();
+  let marker = grid || event.target.closest("#folder-panel, .bookmark-scroll");
+  let side = "inside";
+  let index;
+  if (target) {
+    marker = row.querySelector(".bookmark-card");
+    const bounds = marker.getBoundingClientRect();
+    const list = grid.dataset.displayMode === "list";
+    const fraction = list ? (event.clientY - bounds.top) / bounds.height
+      : (event.clientX - bounds.left) / bounds.width;
+    if (!target.url && fraction >= 0.25 && fraction <= 0.75) {
+      parent = target;
+    } else {
+      if (folderSettings(parent).sortBy !== "original") return null;
+      const items = parent.children;
+      const after = fraction >= 0.5;
+      index = items.indexOf(target) + Number(after);
+      side = list ? (after ? "bottom" : "top") : (after ? "right" : "left");
     }
   }
+  if (parent.unmodifiable) return null;
+  for (let ancestor = parent; ancestor; ancestor = folderParents.get(ancestor.id)) {
+    if (ancestor.id === source.id) return null;
+  }
+  if (source.parentId === parent.id) {
+    if (index === undefined) return null;
+    const from = parent.children.indexOf(source);
+    if (index === from || index === from + 1) return null;
+  }
+  return { parent, index, marker, side };
 }
 
-function createOrderButton(node, direction, index, itemCount) {
-  const button = document.createElement("button");
-  const directionName = direction < 0 ? "上移" : "下移";
-  const nodeTitle = getNodeTitle(node) || "未命名書籤";
-  button.type = "button";
-  button.className = `order-move-button order-move-${direction < 0 ? "up" : "down"}`;
-  button.setAttribute("aria-label", `將「${nodeTitle}」${directionName}`);
-  button.title = button.getAttribute("aria-label");
-  button.disabled = isBookmarkMutationPending ||
-    (direction < 0 ? index === 0 : index === itemCount - 1);
+document.addEventListener("dragover", event => {
+  if (!dragSource) return;
+  event.preventDefault();
+  const plan = getDropPlan(event);
+  event.dataTransfer.dropEffect = plan ? "move" : "none";
+  if (dropMarker !== plan?.marker) clearDropMarker();
+  if (plan) {
+    dropMarker = plan.marker;
+    dropMarker.dataset.drop = plan.side;
+  }
+});
 
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", direction < 0
-    ? "M12 19V5m-6 6 6-6 6 6"
-    : "M12 5v14m6-6-6 6-6-6");
-  icon.append(path);
-  button.append(icon);
-  button.addEventListener("click", () => moveDraftItem(String(node.id), direction));
-  return button;
-}
+document.addEventListener("dragleave", event => {
+  if (dropMarker && !dropMarker.contains(event.relatedTarget)) clearDropMarker();
+});
+document.addEventListener("dragend", endDrag);
 
-function createBookmarkItem(node) {
+document.addEventListener("drop", async event => {
+  if (!dragSource) return;
+  event.preventDefault();
+  const source = dragSource;
+  const plan = getDropPlan(event);
+  endDrag();
+  if (!plan) return;
+  const { parent, index } = plan;
+
+  isBookmarkMutationPending = true;
+  updateViewSettingsButton();
+  let warning = "";
+  try {
+    const destination = { parentId: parent.id };
+    if (index !== undefined) destination.index = index;
+    const [current] = await chrome.bookmarks.get(source.id);
+    if (current.parentId !== source.parentId || syncPending) {
+      warning = "書籤已變動，請確認位置後重新拖曳。";
+    } else {
+      await chrome.bookmarks.move(source.id, destination);
+    }
+  } catch (error) {
+    warning = `移動失敗：${error.message}`;
+  } finally {
+    isBookmarkMutationPending = false;
+    refreshBookmarkTree(() => {
+      if (warning) showFolderOpenFeedback(warning);
+    });
+  }
+});
+
+function createBookmarkItem(node, settings, expanded) {
   const item = document.createElement("div");
   item.className = "bookmark-item";
   item.dataset.bookmarkId = String(node.id);
-  const card = node.url ? createBookmarkCard(node) : createFolderCard(node);
-  if (isEditMode) {
-    card.setAttribute("aria-disabled", "true");
-    card.tabIndex = -1;
-    if (card instanceof HTMLButtonElement) {
-      card.disabled = true;
-    }
-  }
+  const card = node.url ? createBookmarkCard(node, settings) : createFolderCard(node, settings, expanded);
+  card.draggable = isEditableBookmarkNode(node);
+  itemNodes.set(item, node);
   item.append(card);
-  attachBookmarkActionMenu(card, node);
-
-  if (isEditMode && isEditableBookmarkNode(node)) {
-    const items = editDraftOrder || [];
-    const index = items.findIndex((entry) => String(entry.id) === String(node.id));
-    const orderControls = document.createElement("div");
-    const nodeTitle = getNodeTitle(node) || "未命名書籤";
-    orderControls.className = "order-controls";
-    orderControls.setAttribute("role", "group");
-    orderControls.setAttribute("aria-label", `調整「${nodeTitle}」順序`);
-    orderControls.append(
-      createOrderButton(node, -1, index, items.length),
-      createOrderButton(node, 1, index, items.length)
-    );
-    item.append(orderControls);
-  }
-
   return item;
 }
 
@@ -613,96 +482,13 @@ function isWebUrl(url) {
   }
 }
 
-function getGoogleProductIconPath(url) {
-  if (url.hostname === "mail.google.com") {
-    return "/mail/";
-  }
-  if (url.hostname === "docs.google.com") {
-    const productPath = url.pathname.split("/").filter(Boolean)[0];
-    if (["document", "spreadsheets", "presentation", "forms"].includes(productPath)) {
-      return `/${productPath}/`;
-    }
-  }
-  return null;
-}
-
-function getFaviconSources(bookmarkUrl) {
-  const url = new URL(bookmarkUrl);
-  const googleProductPath = getGoogleProductIconPath(url);
-  const googleFavicon = googleProductPath
-    ? `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(`${url.origin}${googleProductPath}`)}&sz=64`
-    : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
-  const chromeFavicon = `chrome://favicon2/?size=32&scale_factor=1x&page_url=${encodeURIComponent(bookmarkUrl)}`;
-  const siteFavicon = new URL("/favicon.ico", bookmarkUrl).href;
-  return googleProductPath
-    ? [googleFavicon, chromeFavicon, siteFavicon]
-    : [chromeFavicon, siteFavicon, googleFavicon];
-}
-
-function getFaviconImageData(image) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) {
-    return null;
-  }
-
-  try {
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let accent = null;
-    let strongestColorScore = 0;
-
-    for (let index = 0; index < pixels.length; index += 4) {
-      const red = pixels[index];
-      const green = pixels[index + 1];
-      const blue = pixels[index + 2];
-      const alpha = pixels[index + 3] / 255;
-      const maximum = Math.max(red, green, blue);
-      const minimum = Math.min(red, green, blue);
-      const saturation = maximum ? (maximum - minimum) / maximum : 0;
-      const brightness = (red + green + blue) / 3;
-      if (alpha < 0.25 || saturation < 0.22 || brightness < 35 || brightness > 245) {
-        continue;
-      }
-
-      const score = saturation * alpha;
-      if (score > strongestColorScore) {
-        strongestColorScore = score;
-        accent = `rgb(${red} ${green} ${blue})`;
-      }
-    }
-
-    return {
-      accentColor: accent,
-      dataUrl: canvas.toDataURL("image/png")
-    };
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "SecurityError") {
-      if (!faviconAccentWarningShown) {
-        console.warn("無法讀取網站圖示主色，將使用預設玻璃底色。", error);
-        faviconAccentWarningShown = true;
-      }
-      return null;
-    }
-    throw error;
-  }
-}
-
-function createBookmarkCard(bookmark) {
+function createBookmarkCard(bookmark, settings) {
   const card = document.createElement(isWebUrl(bookmark.url) ? "a" : "div");
   card.className = "bookmark-card";
   card.title = bookmark.title || "未命名書籤";
   if (card instanceof HTMLAnchorElement) {
     card.href = bookmark.url;
-    card.draggable = false;
     card.setAttribute("aria-label", `開啟書籤：${bookmark.title || "未命名書籤"}`);
-    card.addEventListener("click", (event) => {
-      if (consumeSuppressedCardClick(event, bookmark.id) || isEditMode) {
-        event.preventDefault();
-      }
-    });
   } else {
     card.setAttribute("aria-label", `${bookmark.title}（不支援此網址類型）`);
     card.title = "為了安全起見，僅支援開啟 http 和 https 網址";
@@ -713,64 +499,29 @@ function createBookmarkCard(bookmark) {
   icon.setAttribute("aria-hidden", "true");
   const fallbackIcon = document.createElement("span");
   fallbackIcon.className = "icon-fallback";
-  const titleInitial = bookmark.title.trim()[0];
-  fallbackIcon.textContent = titleInitial ? titleInitial.toLocaleUpperCase() : "";
+  const titleInitial = Array.from(bookmark.title.trim())[0];
+  fallbackIcon.textContent = titleInitial ? titleInitial.toLocaleUpperCase() : "🔖";
   icon.append(fallbackIcon);
 
-  if (isWebUrl(bookmark.url)) {
+  if (settings.showIcon && isWebUrl(bookmark.url)) {
     const favicon = document.createElement("img");
     favicon.className = "favicon";
     favicon.alt = "";
     favicon.loading = "lazy";
     favicon.decoding = "async";
     favicon.referrerPolicy = "no-referrer";
-    const faviconSources = getFaviconSources(bookmark.url);
-    const cachedFavicon = faviconCache[bookmark.url];
-    const cachedSourceIndex = cachedFavicon
-      ? faviconSources.indexOf(cachedFavicon.sourceUrl)
-      : -1;
-    let sourceIndex = cachedSourceIndex >= 0 ? cachedSourceIndex : 0;
-    let usingCachedData = Boolean(cachedFavicon && cachedFavicon.dataUrl);
-    favicon.src = usingCachedData
-      ? cachedFavicon.dataUrl
-      : cachedSourceIndex >= 0
-        ? cachedFavicon.sourceUrl
-        : faviconSources[sourceIndex];
-    favicon.addEventListener("load", () => {
-      icon.classList.add("has-favicon");
-      const imageData = usingCachedData
-        ? cachedFavicon
-        : getFaviconImageData(favicon);
-      if (!usingCachedData) {
-        cacheFavicon(bookmark.url, favicon.currentSrc || favicon.src, imageData);
-      }
-      if (imageData && imageData.accentColor) {
-        icon.style.setProperty("--icon-accent-color", imageData.accentColor);
-        icon.classList.add("has-icon-accent");
-      }
-    });
-    favicon.addEventListener("error", () => {
-      if (usingCachedData) {
-        usingCachedData = false;
-        sourceIndex = cachedSourceIndex >= 0 ? cachedSourceIndex : 0;
-        favicon.src = faviconSources[sourceIndex];
-        return;
-      }
-      sourceIndex += 1;
-      if (sourceIndex < faviconSources.length) {
-        favicon.src = faviconSources[sourceIndex];
-        return;
-      }
-      favicon.hidden = true;
-      icon.classList.remove("has-favicon");
-      removeCachedFavicon(bookmark.url);
-    });
+    const url = new URL(chrome.runtime.getURL("/_favicon/"));
+    url.searchParams.set("pageUrl", bookmark.url);
+    url.searchParams.set("size", "32");
+    favicon.addEventListener("load", () => icon.classList.add("has-favicon"));
+    favicon.addEventListener("error", () => favicon.remove());
+    favicon.src = url.href;
     icon.append(favicon);
   }
 
   card.append(icon);
-  if (bookmark.title.trim()) {
-    const copy = createCardCopy(bookmark.title);
+  if (bookmark.title.trim() || !settings.showIcon) {
+    const copy = createCardCopy(bookmark.title.trim() || "未命名書籤", settings);
     if (copy) {
       card.append(copy);
     } else {
@@ -801,79 +552,19 @@ function showFolderOpenFeedback(message) {
   }, 3500);
 }
 
-function updateEditModeControls() {
-  editModeButton.setAttribute("aria-pressed", String(isEditMode));
-  editModeButton.disabled = !selectedFolder || isBookmarkMutationPending;
-  const label = isEditMode ? "完成並套用排序" : "調整書籤順序";
-  editModeButton.setAttribute("aria-label", label);
-  editModeButton.title = label;
-  orderCancelButton.hidden = !isEditMode;
-  orderCancelButton.disabled = !isEditMode || isBookmarkMutationPending;
-  headingActions.classList.toggle("is-ordering", isEditMode);
-  homeButton.disabled = isEditMode || isBookmarkMutationPending;
-  backButton.disabled = isEditMode || isBookmarkMutationPending;
-  viewSettingsButton.disabled = isEditMode || isBookmarkMutationPending;
-  bookmarkGrid.classList.toggle("is-editing", isEditMode);
-  if (isBookmarkMutationPending) {
-    bookmarkGrid.querySelectorAll(".order-move-button").forEach((button) => {
-      button.disabled = true;
-    });
-  }
-  document.querySelectorAll('input[name="sort-by"]').forEach((input) => {
-    input.disabled = isEditMode;
-  });
+function updateViewSettingsButton() {
+  viewSettingsButton.disabled = !selectedFolder || isBookmarkMutationPending;
+  viewSettingsButton.title = selectedFolder ? `檢視設定（${getNodeTitle(selectedFolder)}）` : "檢視設定";
 }
 
-function setEditMode(enabled) {
-  if (!enabled) {
-    cancelOrderEditing();
-    return;
-  }
-  if (!selectedFolder || isEditMode || isBookmarkMutationPending) {
-    return;
-  }
-
-  closeBookmarkActionMenu();
-  setViewSettingsOpen(false);
-  editOriginalOrder = [...getCurrentItems()];
-  editDraftOrder = [...editOriginalOrder];
-  editPreviousDisplayMode = viewSettings.displayMode;
-  viewSettings = { ...viewSettings, displayMode: "list" };
-  isEditMode = true;
-  applyViewSettings();
-  syncViewSettingsControls();
-  updateEditModeControls();
-  renderContents();
-}
-
-function finishOrderEditing() {
-  const previousDisplayMode = editPreviousDisplayMode;
-  isEditMode = false;
-  editOriginalOrder = null;
-  editDraftOrder = null;
-  editPreviousDisplayMode = null;
-  if (previousDisplayMode) {
-    viewSettings = { ...viewSettings, displayMode: previousDisplayMode };
-  }
-  applyViewSettings();
-  syncViewSettingsControls();
-  updateEditModeControls();
-  renderContents();
-}
-
-function cancelOrderEditing() {
-  if (!isEditMode || isBookmarkMutationPending) {
-    return;
-  }
-  finishOrderEditing();
-}
-
-function openBookmarkEditor(node) {
-  activeEditNodeId = String(node.id);
-  activeEditOriginalUrl = node.url || null;
-  const isFolder = !node.url;
+function openBookmarkEditor(node, parent = null, isFolder = !node.url) {
+  createParentId = parent?.id || null;
+  activeEditNodeId = node.id || null;
   document.querySelector("#bookmark-editor-title").textContent =
-    isFolder ? "編輯資料夾" : "編輯書籤";
+    (parent ? "新增" : "編輯") + (isFolder ? "資料夾" : "書籤");
+  createLocation.hidden = !parent;
+  createLocation.textContent = parent ? `新增至「${getNodeTitle(parent)}」` : "";
+  bookmarkEditorSaveButton.textContent = parent ? "新增" : "儲存";
   bookmarkTitleInput.value = node.title || "";
   bookmarkUrlInput.value = node.url || "";
   bookmarkUrlField.hidden = isFolder;
@@ -955,6 +646,7 @@ function moveBookmarkNode() {
   chrome.bookmarks.move(activeMoveNodeId, { parentId: destinationId }, () => {
     const error = chrome.runtime.lastError;
     isBookmarkMutationPending = false;
+    resumeBookmarkSync();
     bookmarkMoveConfirmButton.disabled = false;
     if (error) {
       bookmarkMoveError.textContent = `無法移動項目：${error.message}`;
@@ -966,12 +658,37 @@ function moveBookmarkNode() {
   });
 }
 
+let syncTimer = 0;
+let syncPending = false;
+let refreshVersion = 0;
+
+function queueBookmarkSync() {
+  syncPending = true;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    if (isBookmarkMutationPending || dragSource || bookmarkEditor.open || bookmarkMoveDialog.open) return;
+    refreshBookmarkTree();
+  }, 120);
+}
+
+function resumeBookmarkSync() {
+  if (syncPending) queueBookmarkSync();
+}
+
 function refreshBookmarkTree(onComplete = null) {
-  const previousFolderId = selectedFolder ? String(selectedFolder.id) : null;
+  clearTimeout(syncTimer);
+  syncPending = false;
+  const version = ++refreshVersion;
   chrome.bookmarks.getTree((tree) => {
     const error = chrome.runtime.lastError;
+    if (version !== refreshVersion) return;
+    if (isBookmarkMutationPending || dragSource || bookmarkEditor.open || bookmarkMoveDialog.open) {
+      syncPending = true;
+      return;
+    }
+    const previousFolderId = selectedFolder?.id;
     if (error) {
-      updateEditModeControls();
+      updateViewSettingsButton();
       showFolderOpenFeedback(`無法重新載入 Chrome 書籤：${error.message}`);
       if (onComplete) {
         onComplete(error);
@@ -980,13 +697,14 @@ function refreshBookmarkTree(onComplete = null) {
     }
 
     if (!setBookmarkData(tree, previousFolderId)) {
-      updateEditModeControls();
+      updateViewSettingsButton();
       showFolderOpenFeedback("Chrome 沒有傳回書籤資料。");
       if (onComplete) {
         onComplete(new Error("Chrome 沒有傳回書籤資料。"));
       }
       return;
     }
+    closeBookmarkActionMenu();
     render();
     if (onComplete) {
       onComplete(null);
@@ -994,17 +712,14 @@ function refreshBookmarkTree(onComplete = null) {
   });
 }
 
-function setBookmarkData(tree, selectedFolderId = null, selectHomeFolder = false) {
+function setBookmarkData(tree, selectedFolderId = null) {
   const root = tree && tree[0];
   if (!root) {
     return false;
   }
 
   const rootChildren = root.children || [];
-  rootFolders = rootChildren.filter((child) => !child.url);
-  rootItems = rootChildren.map((child) => child.url
-    ? { ...child, title: getNodeTitle(child), folderPath: [] }
-    : child);
+  const rootFolders = rootChildren.filter((child) => !child.url);
   folderParents = new Map();
   foldersById = new Map();
   for (const folder of rootFolders) {
@@ -1012,21 +727,18 @@ function setBookmarkData(tree, selectedFolderId = null, selectHomeFolder = false
   }
 
   bookmarkHomeFolder = rootFolders.find((folder) => folder.folderType === "bookmarks-bar") ||
-    rootFolders[0] ||
+    rootFolders.find((folder) => !folder.folderType && folder.id === "1") ||
     null;
-  selectedFolder = selectedFolderId
-    ? foldersById.get(selectedFolderId) || bookmarkHomeFolder
-    : selectHomeFolder
-      ? bookmarkHomeFolder
-      : null;
-  return true;
+  for (const id of expandedFolders) {
+    if (!foldersById.has(id)) expandedFolders.delete(id);
+  }
+  if (folderParents.get(panelFolderId) !== bookmarkHomeFolder) panelFolderId = null;
+  selectedFolder = foldersById.get(selectedFolderId) || bookmarkHomeFolder;
+  return Boolean(bookmarkHomeFolder);
 }
 
 function deleteBookmarkNode(node) {
   const isFolder = !node.url;
-  const removedUrls = isFolder
-    ? collectFolderBookmarks(node).map((bookmark) => bookmark.url)
-    : [node.url];
   const message = isFolder
     ? `確定要刪除資料夾「${getNodeTitle(node)}」及其中所有書籤嗎？此操作無法復原。`
     : `確定要刪除書籤「${getNodeTitle(node) || "未命名書籤"}」嗎？此操作無法復原。`;
@@ -1035,16 +747,16 @@ function deleteBookmarkNode(node) {
   }
 
   isBookmarkMutationPending = true;
-  updateEditModeControls();
+  updateViewSettingsButton();
   const onRemoved = () => {
     const error = chrome.runtime.lastError;
     isBookmarkMutationPending = false;
+    resumeBookmarkSync();
     if (error) {
-      updateEditModeControls();
+      updateViewSettingsButton();
       showFolderOpenFeedback(`無法刪除書籤項目：${error.message}`);
       return;
     }
-    removedUrls.forEach(removeCachedFavicon);
     refreshBookmarkTree();
   };
   if (isFolder) {
@@ -1054,137 +766,93 @@ function deleteBookmarkNode(node) {
   }
 }
 
-function saveOrderEditing() {
-  if (!isEditMode || isBookmarkMutationPending || !editDraftOrder || !editOriginalOrder) {
-    return;
-  }
-
-  const originalOrder = editOriginalOrder.map((item) => String(item.id));
-  const desiredOrder = editDraftOrder.map((item) => String(item.id));
-  if (desiredOrder.every((id, index) => id === originalOrder[index])) {
-    finishOrderEditing();
-    return;
-  }
-
-  const workingOrder = [...originalOrder];
-  const nodesById = new Map(editOriginalOrder.map((item) => [String(item.id), item]));
-  let destinationIndex = 0;
-  isBookmarkMutationPending = true;
-  updateEditModeControls();
-
-  const moveNextItem = () => {
-    while (destinationIndex < desiredOrder.length &&
-      workingOrder[destinationIndex] === desiredOrder[destinationIndex]) {
-      destinationIndex += 1;
-    }
-
-    if (destinationIndex >= desiredOrder.length) {
-      isBookmarkMutationPending = false;
-      selectedFolder.children = [...editDraftOrder];
-      finishOrderEditing();
-      refreshBookmarkTree();
-      return;
-    }
-
-    const sourceId = desiredOrder[destinationIndex];
-    const item = editDraftOrder[destinationIndex];
-    const currentIndex = workingOrder.indexOf(sourceId);
-    chrome.bookmarks.move(sourceId, {
-      parentId: item.parentId,
-      index: destinationIndex
-    }, () => {
-      const error = chrome.runtime.lastError;
-      if (error) {
-        isBookmarkMutationPending = false;
-        selectedFolder.children = workingOrder.map((id) => nodesById.get(id));
-        finishOrderEditing();
-        refreshBookmarkTree((refreshError) => {
-          const prefix = workingOrder.some((id, index) => id !== originalOrder[index])
-            ? "排序只部分儲存"
-            : "無法儲存書籤順序";
-          const refreshMessage = refreshError
-            ? `；重新載入 Chrome 書籤也失敗：${refreshError.message}`
-            : "";
-          showFolderOpenFeedback(`${prefix}：${error.message}${refreshMessage}`);
-        });
-        return;
-      }
-
-      workingOrder.splice(currentIndex, 1);
-      workingOrder.splice(destinationIndex, 0, sourceId);
-      destinationIndex += 1;
-      moveNextItem();
-    });
-  };
-
-  moveNextItem();
+function getFolderGrid(folder) {
+  if (folder === bookmarkHomeFolder) return bookmarkGrid;
+  return document.getElementById(`children-${folder.id}`);
 }
 
-function animateFolderTransition(direction) {
-  if (!direction) {
-    return;
-  }
-
-  bookmarkGrid.classList.remove("folder-enter-forward", "folder-enter-back");
-  if (folderTransitionHandler) {
-    bookmarkGrid.removeEventListener("animationend", folderTransitionHandler);
-  }
-  void bookmarkGrid.offsetWidth;
-
-  const className = direction === "back" ? "folder-enter-back" : "folder-enter-forward";
-  folderTransitionHandler = () => {
-    bookmarkGrid.classList.remove(className);
-    folderTransitionHandler = null;
-  };
-  bookmarkGrid.addEventListener("animationend", folderTransitionHandler, { once: true });
-  bookmarkGrid.classList.add(className);
+function syncFolderTarget(preferred) {
+  selectedFolder = preferred && getFolderGrid(preferred) ? preferred : bookmarkHomeFolder;
+  loadCurrentFolderSettings();
+  updateViewSettingsButton();
 }
 
-function renderContents(direction = null) {
-  bookmarkGrid.replaceChildren();
+function createFolderGrid(folder) {
+  const grid = document.createElement("div");
+  grid.className = folder.id === panelFolderId ? "bookmark-grid" : "bookmark-grid folder-children";
+  grid.id = `children-${folder.id}`;
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", getNodeTitle(folder));
+  fillGrid(grid, folder);
+  return grid;
+}
+
+function renderFolderPanel() {
+  const folder = foldersById.get(panelFolderId);
+  folderPanel.hidden = !folder;
+  if (folder) folderPanel.replaceChildren(createFolderGrid(folder));
+  else folderPanel.replaceChildren();
+}
+
+function toggleFolder(folder, card) {
+  if (folderParents.get(folder.id) === bookmarkHomeFolder) {
+    const previous = bookmarkGrid.querySelector('[aria-expanded="true"]');
+    if (previous) previous.setAttribute("aria-expanded", "false");
+    panelFolderId = panelFolderId === folder.id ? null : folder.id;
+    card.setAttribute("aria-expanded", String(panelFolderId !== null));
+    renderFolderPanel();
+    folderPanel.scrollTop = 0;
+    syncFolderTarget(panelFolderId ? folder : bookmarkHomeFolder);
+    return;
+  }
+  const expanded = expandedFolders.has(folder.id);
+  card.setAttribute("aria-expanded", String(!expanded));
+  if (expanded) {
+    expandedFolders.delete(folder.id);
+    getFolderGrid(folder).remove();
+    syncFolderTarget(folderParents.get(folder.id));
+  } else {
+    expandedFolders.add(folder.id);
+    card.parentElement.after(createFolderGrid(folder));
+    syncFolderTarget(folder);
+  }
+}
+
+function fillGrid(grid, folder) {
+  const settings = folderSettings(folder);
+  grid.dataset.folderId = folder.id;
+  grid.dataset.displayMode = settings.displayMode;
+  grid.classList.toggle("hide-icon", !settings.showIcon);
+  const items = sortItems(folder.children || [], settings);
+  const content = document.createDocumentFragment();
+  items.forEach(node => {
+    const expanded = !node.url && (folder === bookmarkHomeFolder
+      ? node.id === panelFolderId
+      : expandedFolders.has(node.id));
+    content.append(createBookmarkItem(node, settings, expanded));
+    if (expanded && folder !== bookmarkHomeFolder) content.append(createFolderGrid(node));
+  });
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "folder-empty";
+    empty.textContent = folder ? "這個資料夾目前是空的。" : "目前沒有書籤資料夾。";
+    content.append(empty);
+  }
+  grid.replaceChildren(content);
+}
+
+function renderContents() {
+  fillGrid(getFolderGrid(selectedFolder), selectedFolder);
+  syncFolderTarget(selectedFolder);
+}
+
+function render() {
   bookmarkGrid.hidden = false;
   window.clearTimeout(folderOpenFeedbackTimer);
-  statusMessage.classList.remove("folder-open-feedback");
   statusMessage.hidden = true;
-
-  const folderPath = [];
-  let currentFolder = selectedFolder;
-  while (currentFolder) {
-    folderPath.unshift(getNodeTitle(currentFolder));
-    currentFolder = folderParents.get(currentFolder.id) || null;
-  }
-  breadcrumb.textContent = folderPath.join(" > ");
-  breadcrumb.hidden = !selectedFolder;
-  backButton.hidden = !selectedFolder;
-  updateEditModeControls();
-
-  if (!selectedFolder) {
-    for (const item of sortItems(rootItems)) {
-      bookmarkGrid.append(createBookmarkItem(item));
-    }
-    animateFolderTransition(direction);
-    if (!rootItems.length) {
-      showEmptyMessage("目前沒有書籤資料夾。新增的 Chrome 書籤會自動顯示在這裡。");
-    }
-    return;
-  }
-
-  const children = selectedFolder.children || [];
-  for (const child of sortItems(children)) {
-    bookmarkGrid.append(createBookmarkItem({
-      ...child,
-      title: getNodeTitle(child)
-    }));
-  }
-  animateFolderTransition(direction);
-  if (!children.length) {
-    showEmptyMessage("這個資料夾目前是空的。");
-  }
-}
-
-function render(direction = null) {
-  loadCurrentFolderSettings();
-  renderContents(direction);
+  fillGrid(bookmarkGrid, bookmarkHomeFolder);
+  renderFolderPanel();
+  syncFolderTarget(selectedFolder);
 }
 
 function initialize() {
@@ -1195,15 +863,14 @@ function initialize() {
       return;
     }
 
-    if (!setBookmarkData(tree, null, true)) {
+    if (!setBookmarkData(tree)) {
       showEmptyMessage("Chrome 沒有傳回書籤資料。");
       return;
     }
 
     chrome.storage.local.get([
       "bookmarkViewSettingsByFolder",
-      "bookmarkViewSettings",
-      "bookmarkFaviconCache"
+      "bookmarkViewSettings"
     ], (stored) => {
       const settingsError = chrome.runtime.lastError;
       if (settingsError) {
@@ -1212,7 +879,6 @@ function initialize() {
       }
       viewSettingsByFolder = normalizeFolderSettings(stored.bookmarkViewSettingsByFolder);
       legacyViewSettings = normalizeViewSettings(stored.bookmarkViewSettings);
-      faviconCache = normalizeFaviconCache(stored.bookmarkFaviconCache);
       viewSettingsButton.disabled = false;
       render();
     });
@@ -1221,6 +887,48 @@ function initialize() {
 
 viewSettingsButton.addEventListener("click", () => {
   setViewSettingsOpen(viewSettingsPanel.hidden);
+});
+
+document.addEventListener("contextmenu", event => {
+  if (event.defaultPrevented || isBookmarkMutationPending || !bookmarkHomeFolder ||
+      event.target.closest(".heading-actions, dialog, .bookmark-action-menu")) return;
+  if (event.pointerType === "touch") {
+    event.preventDefault();
+    return;
+  }
+  const node = itemNodes.get(event.target.closest(".bookmark-item"));
+  if (node) {
+    event.preventDefault();
+    showBookmarkActionMenu(node, event.clientX, event.clientY);
+    return;
+  }
+  const grid = event.target.closest(".bookmark-grid");
+  const parent = grid ? foldersById.get(grid.dataset.folderId)
+    : event.target.closest("#folder-panel") ? foldersById.get(panelFolderId) : bookmarkHomeFolder;
+  if (!parent || parent.unmodifiable) return;
+  event.preventDefault();
+  showBookmarkActionMenu(null, event.clientX, event.clientY, parent);
+});
+
+function startCreating(isFolder) {
+  if (!menuParent || isBookmarkMutationPending) return;
+  const parent = menuParent;
+  closeBookmarkActionMenu();
+  openBookmarkEditor({ title: "" }, parent, isFolder);
+}
+
+addBookmarkButton.addEventListener("click", () => startCreating(false));
+addFolderButton.addEventListener("click", () => startCreating(true));
+copyUrlButton.addEventListener("click", async () => {
+  const url = activeContextNode?.url;
+  closeBookmarkActionMenu();
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(url);
+    showFolderOpenFeedback("網址已複製");
+  } catch {
+    showFolderOpenFeedback("無法複製，請檢查剪貼簿權限");
+  }
 });
 
 bookmarkActionEditButton.addEventListener("click", () => {
@@ -1256,37 +964,12 @@ bookmarkMoveCancelButton.addEventListener("click", () => {
 
 bookmarkMoveDialog.addEventListener("close", () => {
   activeMoveNodeId = null;
+  resumeBookmarkSync();
 });
 
 bookmarkMoveForm.addEventListener("submit", (event) => {
   event.preventDefault();
   moveBookmarkNode();
-});
-
-editModeButton.addEventListener("click", () => {
-  if (isEditMode) {
-    saveOrderEditing();
-  } else {
-    setEditMode(true);
-  }
-});
-
-orderCancelButton.addEventListener("click", cancelOrderEditing);
-
-homeButton.addEventListener("click", () => {
-  if (!bookmarkHomeFolder || isEditMode || isBookmarkMutationPending) {
-    return;
-  }
-  selectedFolder = bookmarkHomeFolder;
-  render("back");
-});
-
-backButton.addEventListener("click", () => {
-  if (!selectedFolder || isEditMode || isBookmarkMutationPending) {
-    return;
-  }
-  selectedFolder = folderParents.get(selectedFolder.id) || null;
-  render("back");
 });
 
 bookmarkEditorCancelButton.addEventListener("click", () => {
@@ -1295,12 +978,13 @@ bookmarkEditorCancelButton.addEventListener("click", () => {
 
 bookmarkEditor.addEventListener("close", () => {
   activeEditNodeId = null;
-  activeEditOriginalUrl = null;
+  createParentId = null;
+  resumeBookmarkSync();
 });
 
 bookmarkEditorForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!activeEditNodeId || isBookmarkMutationPending) {
+  if ((!activeEditNodeId && !createParentId) || isBookmarkMutationPending) {
     return;
   }
 
@@ -1314,26 +998,35 @@ bookmarkEditorForm.addEventListener("submit", (event) => {
       bookmarkEditorError.hidden = false;
       return;
     }
+    if (createParentId && !isWebUrl(url)) {
+      bookmarkEditorError.textContent = "請輸入 http 或 https 網址。";
+      bookmarkEditorError.hidden = false;
+      return;
+    }
     changes.url = url;
+  } else if (createParentId && !changes.title.trim()) {
+    bookmarkEditorError.textContent = "請輸入資料夾名稱。";
+    bookmarkEditorError.hidden = false;
+    return;
   }
 
   isBookmarkMutationPending = true;
   bookmarkEditorSaveButton.disabled = true;
-  chrome.bookmarks.update(activeEditNodeId, changes, () => {
+  const onSaved = () => {
     const error = chrome.runtime.lastError;
     isBookmarkMutationPending = false;
+    resumeBookmarkSync();
     bookmarkEditorSaveButton.disabled = false;
     if (error) {
       bookmarkEditorError.textContent = `無法儲存變更：${error.message}`;
       bookmarkEditorError.hidden = false;
       return;
     }
-    if (activeEditOriginalUrl && changes.url && changes.url !== activeEditOriginalUrl) {
-      removeCachedFavicon(activeEditOriginalUrl);
-    }
     bookmarkEditor.close();
     refreshBookmarkTree();
-  });
+  };
+  if (createParentId) chrome.bookmarks.create({ parentId: createParentId, ...changes }, onSaved);
+  else chrome.bookmarks.update(activeEditNodeId, changes, onSaved);
 });
 
 viewSettingsPanel.addEventListener("change", (event) => {
@@ -1342,19 +1035,62 @@ viewSettingsPanel.addEventListener("change", (event) => {
   }
 });
 
+function closeFolderPanel(restoreFocus = false) {
+  if (!panelFolderId || isBookmarkMutationPending) return;
+  const card = bookmarkGrid.querySelector('[aria-expanded="true"]');
+  if (!card) return;
+  toggleFolder(foldersById.get(panelFolderId), card);
+  if (restoreFocus) card.focus({ preventScroll: true });
+}
+
+function updateScrollHints(area) {
+  area.classList.toggle("fade-top", area.scrollTop > 1);
+  area.classList.toggle("fade-bottom", area.scrollHeight - area.clientHeight - area.scrollTop > 1);
+}
+
+const scrollAreas = [document.querySelector(".bookmark-scroll"), folderPanel];
+let hintFrame = 0;
+function scheduleScrollHints() {
+  if (hintFrame) return;
+  hintFrame = requestAnimationFrame(() => {
+    hintFrame = 0;
+    scrollAreas.forEach(updateScrollHints);
+  });
+}
+
+const resizeObserver = new ResizeObserver(scheduleScrollHints);
+for (const area of scrollAreas) {
+  area.addEventListener("scroll", () => updateScrollHints(area), { passive: true });
+  resizeObserver.observe(area);
+}
+resizeObserver.observe(bookmarkGrid);
+new MutationObserver(scheduleScrollHints).observe(folderPanel, { childList: true, subtree: true });
+
+for (const event of [
+  chrome.bookmarks.onCreated, chrome.bookmarks.onChanged, chrome.bookmarks.onRemoved,
+  chrome.bookmarks.onMoved, chrome.bookmarks.onChildrenReordered, chrome.bookmarks.onImportEnded
+]) {
+  event.addListener(queueBookmarkSync);
+}
+
 document.addEventListener("click", (event) => {
+  const onControl = event.composedPath().some(element =>
+    element.matches?.(".bookmark-item, .heading-actions, dialog, .bookmark-action-menu, button, a, input, select")
+  );
+  if (!onControl && viewSettingsPanel.hidden && bookmarkActionMenu.hidden) closeFolderPanel();
   if (!viewSettingsPanel.contains(event.target) && !viewSettingsButton.contains(event.target)) {
     setViewSettingsOpen(false);
   }
-  if (!bookmarkActionMenu.contains(event.target)) {
-    closeBookmarkActionMenu();
-  }
+  if (!bookmarkActionMenu.contains(event.target)) closeBookmarkActionMenu();
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key !== "Escape" || event.repeat || bookmarkEditor.open || bookmarkMoveDialog.open) return;
+  if (!viewSettingsPanel.hidden || !bookmarkActionMenu.hidden) {
     setViewSettingsOpen(false);
     closeBookmarkActionMenu();
+  } else {
+    closeFolderPanel(true);
   }
 });
 
